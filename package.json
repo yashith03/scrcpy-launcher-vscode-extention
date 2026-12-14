@@ -1,0 +1,194 @@
+{
+  "name": "scrcpy-launcher",
+  "displayName": "Scrcpy Launcher",
+  "description": "Android Device Manager with automatic wireless ADB discovery, pairing, reconnection, and per-device scrcpy launching.",
+  "version": "0.2.0",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:scrcpyLauncher.sidebar",
+    "onCommand:scrcpyLauncher.launch",
+    "onCommand:scrcpyLauncher.refresh",
+    "onCommand:scrcpyLauncher.pairDevice",
+    "onCommand:scrcpyLauncher.manualConnect"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "scrcpy-launcher",
+          "title": "Android Device Manager",
+          "icon": "media/smartphone.svg"
+        }
+      ]
+    },
+    "views": {
+      "scrcpy-launcher": [
+        {
+          "id": "scrcpyLauncher.sidebar",
+          "name": "Android Devices"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "scrcpyLauncher.launch",
+        "title": "Scrcpy: Launch",
+        "icon": "$(device-mobile)"
+      },
+      {
+        "command": "scrcpyLauncher.refresh",
+        "title": "Scrcpy: Refresh Devices",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "scrcpyLauncher.pairDevice",
+        "title": "Scrcpy: Pair New Device",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "scrcpyLauncher.manualConnect",
+        "title": "Scrcpy: Manual Connect",
+        "icon": "$(link)"
+      },
+      {
+        "command": "scrcpyLauncher.openSettings",
+        "title": "Scrcpy: Open Settings",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "scrcpyLauncher.connectDevice",
+        "title": "Connect",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "scrcpyLauncher.openScrcpy",
+        "title": "Open scrcpy",
+        "icon": "$(play)"
+      },
+      {
+        "command": "scrcpyLauncher.disconnectDevice",
+        "title": "Disconnect",
+        "icon": "$(debug-disconnect)"
+      },
+      {
+        "command": "scrcpyLauncher.retryDevice",
+        "title": "Retry",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "scrcpyLauncher.renameDevice",
+        "title": "Rename",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "scrcpyLauncher.forgetDevice",
+        "title": "Forget Saved Device",
+        "icon": "$(trash)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "scrcpyLauncher.refresh",
+          "when": "view == scrcpyLauncher.sidebar",
+          "group": "navigation@1"
+        },
+        {
+          "command": "scrcpyLauncher.pairDevice",
+          "when": "view == scrcpyLauncher.sidebar",
+          "group": "navigation@2"
+        },
+        {
+          "command": "scrcpyLauncher.manualConnect",
+          "when": "view == scrcpyLauncher.sidebar",
+          "group": "navigation@3"
+        },
+        {
+          "command": "scrcpyLauncher.openSettings",
+          "when": "view == scrcpyLauncher.sidebar",
+          "group": "navigation@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "scrcpyLauncher.openScrcpy",
+          "when": "view == scrcpyLauncher.sidebar && viewItem =~ /^device-(connected|mirroring)/",
+          "group": "inline@1"
+        },
+        {
+          "command": "scrcpyLauncher.connectDevice",
+          "when": "view == scrcpyLauncher.sidebar && viewItem =~ /^device-(discovered|disconnected)/",
+          "group": "inline@1"
+        },
+        {
+          "command": "scrcpyLauncher.retryDevice",
+          "when": "view == scrcpyLauncher.sidebar && viewItem =~ /^device-(offline|unavailable|pairing)/",
+          "group": "inline@1"
+        },
+        {
+          "command": "scrcpyLauncher.disconnectDevice",
+          "when": "view == scrcpyLauncher.sidebar && viewItem =~ /^device-(connected|mirroring)/",
+          "group": "2_actions@1"
+        },
+        {
+          "command": "scrcpyLauncher.renameDevice",
+          "when": "view == scrcpyLauncher.sidebar && viewItem =~ /^device-/",
+          "group": "2_actions@2"
+        },
+        {
+          "command": "scrcpyLauncher.forgetDevice",
+          "when": "view == scrcpyLauncher.sidebar && viewItem =~ /^device-/",
+          "group": "2_actions@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Scrcpy Launcher",
+      "properties": {
+        "scrcpyLauncher.executablePath": {
+          "type": "string",
+          "default": "C:\\Program Files\\scrcpy-win64-v3.3.3\\scrcpy.exe",
+          "description": "Full path to scrcpy.exe"
+        },
+        "scrcpyLauncher.adbPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional full path to adb.exe. Leave empty to use the ADB bundled with scrcpy."
+        },
+        "scrcpyLauncher.autoDiscovery": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable automatic ADB mDNS wireless device discovery."
+        },
+        "scrcpyLauncher.autoReconnect": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically reconnect to previously paired/recognized wireless devices."
+        },
+        "scrcpyLauncher.discoveryIntervalSeconds": {
+          "type": "number",
+          "default": 15,
+          "minimum": 5,
+          "description": "Interval in seconds for periodic mDNS reconciliation."
+        },
+        "scrcpyLauncher.showOfflineDevices": {
+          "type": "boolean",
+          "default": true,
+          "description": "Display offline or previously connected devices in the sidebar."
+        },
+        "scrcpyLauncher.rememberDevices": {
+          "type": "boolean",
+          "default": true,
+          "description": "Remember previously connected device metadata locally."
+        }
+      }
+    }
+  }
+}
