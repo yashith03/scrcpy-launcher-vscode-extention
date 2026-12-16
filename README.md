@@ -28,6 +28,7 @@ The device manager is designed to provide the following workflow:
 - 🔄 Rediscovery of changing wireless debugging IP addresses and ports.
 - 🔐 Pairing and reconnection of authorized Android devices.
 - 🎛️ Device connection status and device-specific `scrcpy` launching.
+- 📸 Compact floating screenshot toolbar beside each `scrcpy` window (capture PNG, open folder, copy latest to clipboard).
 - 🛠️ Manual connections when automatic discovery is unavailable.
 
 Emulator connections are covered separately below. Some capabilities depend on the Android version, ADB installation and network configuration.
@@ -331,12 +332,9 @@ Open the extension folder in VS Code and press `F5` to launch an Extension Devel
 
 ## 📸 14. Screenshots
 
-No screenshot assets are currently included. The following screenshots are useful additions for a future documentation update:
+### Compact Floating Screenshot Toolbar (`v0.3.0`)
 
-- Activity Bar smartphone icon and **Android Devices** sidebar.
-- **Pair New Device** Quick Pick and six-digit code prompt.
-- Multiple connected devices and simultaneous `scrcpy` sessions.
-- `scrcpyLauncher` settings page.
+![Compact Floating Screenshot Toolbar](media/screenshots/toolbar-compact.png)
 
 ---
 

@@ -1,8 +1,11 @@
 const vscode = require("vscode");
+const path = require("path");
+const fs = require("fs");
 const adb = require("./src/adbManager");
 const { DeviceStore } = require("./src/deviceStore");
 const { ScrcpyManager } = require("./src/scrcpyManager");
 const { DeviceTreeProvider } = require("./src/deviceTreeProvider");
+const screenshots = require("./src/screenshotService");
 
 function getConfig() {
   const cfg = vscode.workspace.getConfiguration("scrcpyLauncher");
@@ -16,6 +19,12 @@ function getConfig() {
     discoveryIntervalMs: Math.max(5, cfg.get("discoveryIntervalSeconds", 15)) * 1000,
     showOfflineDevices: cfg.get("showOfflineDevices", true),
     rememberDevices: cfg.get("rememberDevices", true),
+    screenshotsEnabled: cfg.get("screenshots.enabled", true),
+    screenshotsDir: cfg.get("screenshots.directory", ""),
+    copyToClipboard: cfg.get("screenshots.copyToClipboard", true),
+    organizeByDevice: cfg.get("screenshots.organizeByDevice", true),
+    toolbarEnabled: cfg.get("screenshots.toolbar.enabled", true),
+    toolbarPosition: cfg.get("screenshots.toolbar.position", "right"),
   };
 }
 
@@ -27,10 +36,12 @@ class AndroidDeviceController {
     this._tree = new DeviceTreeProvider();
     this._refreshing = false;
     this._pendingRefresh = false;
+    this._pairingInProgress = false;
     this._reconnectAttempts = new Map();
     this._tracker = null;
     this._timer = null;
     this._availableDevices = [];
+    this._lastScreenshots = new Map();
   }
 
   get treeProvider() {
@@ -200,6 +211,10 @@ class AndroidDeviceController {
   }
 
   async openScrcpyForDevice(device) {
+    if (!vscode.workspace.isTrusted) {
+      vscode.window.showWarningMessage("Launching scrcpy is disabled in untrusted workspaces.");
+      return;
+    }
     const cfg = getConfig();
     if (!device || !device.serial) {
       vscode.window.showWarningMessage("No device selected.");
@@ -210,12 +225,20 @@ class AndroidDeviceController {
       return;
     }
     try {
+      const helperPath = path.join(this._context.extensionPath, "native", "ScrcpyToolbar.exe");
       const res = this._scrcpy.launch(cfg.scrcpyPath, device.serial, {
         onExit: () => this.refresh(),
         onError: (err) => {
           vscode.window.showErrorMessage(`Failed to launch scrcpy: ${err.message}`);
           this.refresh();
         },
+        toolbarOptions: {
+          enabled: cfg.screenshotsEnabled && cfg.toolbarEnabled,
+          helperPath,
+          position: cfg.toolbarPosition,
+        },
+        onToolbarAction: (serial, action, reply) =>
+          this._handleToolbarAction(serial, device, action, reply),
       });
       if (res.alreadyRunning) {
         vscode.window.showInformationMessage(`scrcpy is already mirroring ${device.customName || device.serial}.`);
@@ -260,6 +283,23 @@ class AndroidDeviceController {
   }
 
   async pairNewDevice() {
+    if (!vscode.workspace.isTrusted) {
+      vscode.window.showWarningMessage("Pairing devices is disabled in untrusted workspaces.");
+      return;
+    }
+    if (this._pairingInProgress) {
+      vscode.window.showInformationMessage("A pairing operation is already in progress.");
+      return;
+    }
+    this._pairingInProgress = true;
+    try {
+      await this._pairNewDeviceImpl();
+    } finally {
+      this._pairingInProgress = false;
+    }
+  }
+
+  async _pairNewDeviceImpl() {
     const cfg = getConfig();
     let pairingServices = [];
     try {
@@ -314,6 +354,10 @@ class AndroidDeviceController {
   }
 
   async manualConnect() {
+    if (!vscode.workspace.isTrusted) {
+      vscode.window.showWarningMessage("Manual ADB connection is disabled in untrusted workspaces.");
+      return;
+    }
     const cfg = getConfig();
     const input = await vscode.window.showInputBox({
       prompt: "Enter Wireless Debugging IP address and port (e.g. 192.168.1.50:41235)",
@@ -332,6 +376,10 @@ class AndroidDeviceController {
   }
 
   async connectTarget(device) {
+    if (!vscode.workspace.isTrusted) {
+      vscode.window.showWarningMessage("Connecting to ADB devices is disabled in untrusted workspaces.");
+      return;
+    }
     const cfg = getConfig();
     if (!device) return;
     const addr = device.ip && device.port ? `${device.ip}:${device.port}` : device.serial;
@@ -344,6 +392,10 @@ class AndroidDeviceController {
   }
 
   async disconnectTarget(device) {
+    if (!vscode.workspace.isTrusted) {
+      vscode.window.showWarningMessage("Disconnecting ADB devices is disabled in untrusted workspaces.");
+      return;
+    }
     const cfg = getConfig();
     if (!device) return;
     if (device.transport === "USB") {
@@ -375,6 +427,75 @@ class AndroidDeviceController {
     await this.refresh();
   }
 
+  async _handleToolbarAction(serial, device, action, reply) {
+    const cfg = getConfig();
+    if (action === "capture") {
+      try {
+        const file = await this.takeScreenshotForDevice(device);
+        if (file && cfg.copyToClipboard) {
+          reply({ ok: true, copyFile: file });
+        } else {
+          reply({ ok: Boolean(file) });
+        }
+      } catch (err) {
+        vscode.window.showErrorMessage(`Screenshot failed: ${err.message}`);
+        reply({ ok: false, error: err.message });
+      }
+    } else if (action === "openFolder") {
+      await this.openScreenshotsFolder(device);
+      reply({ ok: true });
+    } else if (action === "copyLatest") {
+      const latest = this._lastScreenshots.get(serial);
+      if (latest && fs.existsSync(latest)) {
+        reply({ ok: true, copyFile: latest });
+      } else {
+        vscode.window.showInformationMessage("No recent screenshot found for this session.");
+        reply({ ok: false });
+      }
+    }
+  }
+
+  async takeScreenshotForDevice(device) {
+    if (!vscode.workspace.isTrusted) {
+      vscode.window.showWarningMessage("Screenshots are disabled in untrusted workspaces.");
+      return null;
+    }
+    const cfg = getConfig();
+    if (!cfg.screenshotsEnabled) {
+      vscode.window.showInformationMessage("Screenshots are disabled in settings.");
+      return null;
+    }
+    if (!device || !device.serial) {
+      const connected = this._availableDevices.filter(
+        (d) => d.status === "Connected" || d.status === "Mirroring"
+      );
+      if (connected.length === 0) {
+        vscode.window.showWarningMessage("No connected Android device found.");
+        return null;
+      }
+      device = connected[0];
+    }
+    const deviceKey = device.hardwareSerial || device.id || device.serial;
+    const dir = screenshots.resolveTargetDir(cfg.screenshotsDir, cfg.organizeByDevice, deviceKey);
+    const outPath = path.join(dir, screenshots.generateFilename());
+    await screenshots.captureScreenshot(cfg.adbPath, device.serial, outPath);
+    this._lastScreenshots.set(device.serial, outPath);
+    vscode.window.showInformationMessage(`Screenshot saved: ${path.basename(outPath)}`);
+    return outPath;
+  }
+
+  async openScreenshotsFolder(device) {
+    const cfg = getConfig();
+    const deviceKey = device ? device.hardwareSerial || device.id || device.serial : null;
+    const dir = screenshots.resolveTargetDir(
+      cfg.screenshotsDir,
+      Boolean(cfg.organizeByDevice && deviceKey),
+      deviceKey || "device"
+    );
+    fs.mkdirSync(dir, { recursive: true });
+    await vscode.env.openExternal(vscode.Uri.file(dir));
+  }
+
   dispose() {
     if (this._timer) {
       clearInterval(this._timer);
@@ -384,6 +505,7 @@ class AndroidDeviceController {
       this._tracker.dispose();
       this._tracker = null;
     }
+    this._scrcpy.disposeAllToolbars();
   }
 }
 
@@ -418,6 +540,12 @@ function activate(context) {
     ),
     vscode.commands.registerCommand("scrcpyLauncher.forgetDevice", (item) =>
       controller.forgetTarget(item?.device)
+    ),
+    vscode.commands.registerCommand("scrcpyLauncher.takeScreenshot", (item) =>
+      controller.takeScreenshotForDevice(item?.device)
+    ),
+    vscode.commands.registerCommand("scrcpyLauncher.openScreenshotsFolder", (item) =>
+      controller.openScreenshotsFolder(item?.device)
     ),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("scrcpyLauncher")) {

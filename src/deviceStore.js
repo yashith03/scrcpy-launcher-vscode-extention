@@ -6,7 +6,17 @@ class DeviceStore {
   }
 
   getAll() {
-    return this._state.get(STORAGE_KEY, {});
+    const raw = this._state.get(STORAGE_KEY, {});
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return {};
+    }
+    const clean = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (v && typeof v === "object" && typeof v.id === "string") {
+        clean[k] = v;
+      }
+    }
+    return clean;
   }
 
   get(id) {

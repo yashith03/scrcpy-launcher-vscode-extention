@@ -4,15 +4,35 @@ const os = require("os");
 const path = require("path");
 
 const ADB_TIMEOUT_MS = 5000;
+const ADB_MAX_BUFFER = 1024 * 1024;
+
+function validateExecutablePath(exePath) {
+  const trimmed = (exePath || "").trim();
+  if (!trimmed || !path.isAbsolute(trimmed)) return false;
+  if (process.platform === "win32" && !trimmed.toLowerCase().endsWith(".exe")) {
+    return false;
+  }
+  try {
+    return fs.existsSync(trimmed) && fs.statSync(trimmed).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function validateSerial(serial) {
+  const s = (serial || "").trim();
+  if (!s || s.startsWith("-")) return false;
+  return /^[a-zA-Z0-9._:-]+$/.test(s);
+}
 
 function resolveAdbPath(configuredAdbPath, scrcpyExePath) {
   const custom = (configuredAdbPath || "").trim();
-  if (custom && fs.existsSync(custom)) {
+  if (validateExecutablePath(custom)) {
     return custom;
   }
   if (scrcpyExePath) {
     const bundled = path.join(path.dirname(scrcpyExePath), "adb.exe");
-    if (fs.existsSync(bundled)) {
+    if (validateExecutablePath(bundled)) {
       return bundled;
     }
   }
@@ -27,6 +47,7 @@ function execAdb(adbPath, args, timeoutMs = ADB_TIMEOUT_MS) {
       {
         env: { ...process.env, ADB_MDNS_OPENSCREEN: "1" },
         timeout: timeoutMs,
+        maxBuffer: ADB_MAX_BUFFER,
         windowsHide: true,
       },
       (err, stdout, stderr) => {
@@ -114,6 +135,7 @@ function parseMdnsServices(stdout) {
 
 async function getDeviceProperties(adbPath, serial) {
   const props = {};
+  if (!validateSerial(serial)) return props;
   const keys = [
     ["manufacturer", "ro.product.manufacturer"],
     ["model", "ro.product.model"],
@@ -194,11 +216,59 @@ async function pairDevice(adbPath, address, pairingCode) {
   if (!/^\d{6}$/.test(cleanCode)) {
     throw new Error("Pairing code must be a 6-digit number.");
   }
-  const out = await execAdb(adbPath, ["pair", address, cleanCode], 10000);
-  if (/failed|error|invalid|wrong/i.test(out)) {
-    throw new Error(out.trim() || "Pairing failed.");
-  }
-  return out.trim();
+
+  return new Promise((resolve, reject) => {
+    const child = spawn(adbPath, ["pair", address], {
+      env: { ...process.env, ADB_MDNS_OPENSCREEN: "1" },
+      shell: false,
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+    });
+
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try {
+        child.kill();
+      } catch {
+        // Ignore
+      }
+      reject(new Error("Pairing timed out."));
+    }, 10000);
+
+    child.stdout.on("data", (chunk) => {
+      if (stdout.length < 65536) stdout += chunk.toString();
+    });
+    child.stderr.on("data", (chunk) => {
+      if (stderr.length < 65536) stderr += chunk.toString();
+    });
+
+    child.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new Error(err.message));
+    });
+
+    child.on("close", (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      const combined = `${stdout}\n${stderr}`.trim();
+      if (code !== 0 || /failed|error|invalid|wrong/i.test(combined)) {
+        reject(new Error(combined || "Pairing failed."));
+        return;
+      }
+      resolve(stdout.trim());
+    });
+
+    child.stdin.write(`${cleanCode}\n`);
+    child.stdin.end();
+  });
 }
 
 function startTrackDevices(adbPath, onChange) {
@@ -240,6 +310,8 @@ function startTrackDevices(adbPath, onChange) {
 
 module.exports = {
   resolveAdbPath,
+  validateExecutablePath,
+  validateSerial,
   execAdb,
   validateIpPort,
   parseAdbDevices,

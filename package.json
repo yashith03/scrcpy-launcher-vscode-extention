@@ -2,10 +2,20 @@
   "name": "scrcpy-launcher",
   "displayName": "Scrcpy Launcher",
   "description": "Android Device Manager with automatic wireless ADB discovery, pairing, reconnection, and per-device scrcpy launching.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "local",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yashith03/scrcpy-launcher-vscode-extention"
+  },
   "engines": {
     "vscode": "^1.80.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Device launching, pairing, and custom executable paths are disabled in untrusted workspaces."
+    }
   },
   "categories": [
     "Other"
@@ -91,6 +101,16 @@
         "command": "scrcpyLauncher.forgetDevice",
         "title": "Forget Saved Device",
         "icon": "$(trash)"
+      },
+      {
+        "command": "scrcpyLauncher.takeScreenshot",
+        "title": "Scrcpy: Take Screenshot",
+        "icon": "$(device-camera)"
+      },
+      {
+        "command": "scrcpyLauncher.openScreenshotsFolder",
+        "title": "Scrcpy: Open Screenshots Folder",
+        "icon": "$(folder-opened)"
       }
     ],
     "menus": {
@@ -154,11 +174,13 @@
       "properties": {
         "scrcpyLauncher.executablePath": {
           "type": "string",
+          "scope": "machine",
           "default": "C:\\Program Files\\scrcpy-win64-v3.3.3\\scrcpy.exe",
           "description": "Full path to scrcpy.exe"
         },
         "scrcpyLauncher.adbPath": {
           "type": "string",
+          "scope": "machine",
           "default": "",
           "description": "Optional full path to adb.exe. Leave empty to use the ADB bundled with scrcpy."
         },
@@ -187,6 +209,38 @@
           "type": "boolean",
           "default": true,
           "description": "Remember previously connected device metadata locally."
+        },
+        "scrcpyLauncher.screenshots.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable screenshot capture commands and toolbar."
+        },
+        "scrcpyLauncher.screenshots.directory": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Custom absolute directory for saving screenshots. Leave empty for Documents\\scrcpy-screenshots."
+        },
+        "scrcpyLauncher.screenshots.copyToClipboard": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically copy captured screenshots to the Windows clipboard."
+        },
+        "scrcpyLauncher.screenshots.organizeByDevice": {
+          "type": "boolean",
+          "default": true,
+          "description": "Organize screenshots into per-device subfolders."
+        },
+        "scrcpyLauncher.screenshots.toolbar.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the floating screenshot toolbar beside each scrcpy window."
+        },
+        "scrcpyLauncher.screenshots.toolbar.position": {
+          "type": "string",
+          "enum": ["right", "left"],
+          "default": "right",
+          "description": "Preferred side of the scrcpy window for the floating toolbar."
         }
       }
     }
