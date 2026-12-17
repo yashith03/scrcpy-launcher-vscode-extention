@@ -99,7 +99,7 @@ If a `.vsix` package is provided under this repository's Releases tab, download 
 ### 💻 From PowerShell
 
 ```powershell
-code --install-extension '.\scrcpy-launcher-0.2.0.vsix'
+code --install-extension '.\scrcpy-launcher-0.3.0.vsix'
 ```
 
 Replace the example filename with the actual package filename and path.
@@ -319,8 +319,10 @@ npx @vscode/vsce package --allow-missing-repository
 ### 🧩 Install the Local Build
 
 ```powershell
-code --install-extension scrcpy-launcher-0.2.0.vsix --force
+code --install-extension scrcpy-launcher-0.3.0.vsix --force
 ```
+
+**Latest Release (`v0.3.0`)**: `scrcpy-launcher-0.3.0.vsix` (`174.35 KB`, SHA-256: `01BF032BB66E0E0F942C32FDEEB4444240F35BCB7DB9159ECF80E1C3EC94094B`)
 
 Adjust the filename when packaging a different version.
 
