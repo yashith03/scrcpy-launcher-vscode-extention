@@ -336,7 +336,7 @@ Open the extension folder in VS Code and press `F5` to launch an Extension Devel
 
 ### Compact Floating Screenshot Toolbar (`v0.3.0`)
 
-![Compact Floating Screenshot Toolbar](media/screenshots/toolbar-compact.png)
+![Compact Floating Screenshot Toolbar](media/screenshots/toolbar-compact.jpg)
 
 ---
 

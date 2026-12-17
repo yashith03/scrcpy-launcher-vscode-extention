@@ -390,7 +390,12 @@ namespace ScrcpyToolbar
                 if (Visible) Hide();
                 return;
             }
-            if (!Visible) Show();
+            if (!Visible)
+            {
+                Show();
+                Native.SetWindowPos(Handle, Native.HWND_TOP, 0, 0, 0, 0,
+                    Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            }
             Native.RECT r;
             if (Native.GetVisibleRect(_targetHwnd, out r))
             {
